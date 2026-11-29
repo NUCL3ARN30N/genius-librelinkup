@@ -145,11 +145,18 @@ jobs:
           sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
       - name: Release notes
-        # the version's section of CHANGELOG.md, without its heading
+        # the version's section of CHANGELOG.md without its heading, followed by the sections of
+        # versions never released on their own ("## [x.y.z] – date (included in <version>)")
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v v="$version" '
-            /^## / { if (found) exit; found = index($0, "[" v "]") > 0; next }
+            /^## / {
+              if (found) {
+                if (index($0, "(included in " v ")") == 0) exit
+                print; next
+              }
+              found = index($0, "[" v "]") > 0; next
+            }
             found
           ' CHANGELOG.md > release-notes.md
           cat release-notes.md

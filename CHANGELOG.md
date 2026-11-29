@@ -3,14 +3,16 @@
 The app shows the entry of its own version under **About**. Release notes on GitHub are taken
 from here as well.
 
-## [Unreleased]
+## [1.3.0] – 2026-11-29
+
+The first release since 1.0.0: it also brings everything from 1.1.0 and 1.2.0 below, which were not released on their own.
 
 ### Added
 - OpenDeck / Stream Deck plugin: the **Glucose** key shows the current value, unit, trend arrow and the age of the reading, the **Glucose graph** key the value above the last three hours with the target band – coloured with your range colours, grey once the reading is older than 15 minutes, and "offline" when the app is not running. Pressing a key opens the app. Windows and Linux.
 - The Windows installer can install the plugin into OpenDeck (preselected when OpenDeck is found) and updates it with the app. The installer, the `.deb` and every release also carry the plugin file for OpenDeck's *Plugins → Install from file*.
 - The plugin needs no account: the app keeps the current value in a local file only you can read (on Linux in memory only) and deletes it when it quits. Settings → System → "OpenDeck / Stream Deck plugin" turns this off.
 
-## [1.2.0] – 2026-11-02
+## [1.2.0] – 2026-11-02 (included in 1.3.0)
 
 ### Added
 - Caching server: scheduled email reports. With `GLLU_SMTP_URL` set, `gllu-server` emails a daily (yesterday), weekly (last Monday to Sunday) and/or monthly (previous month) report with the PDF attached – daily emails also show time in range, average, GMI and the number of lows and highs. Optionally the PDF goes into an AES-256 ZIP and the email carries no glucose values. A restart never sends a report twice, and after downtime the latest missed report is sent once. `gllu-server report --send-now daily|weekly|monthly` tests the setup, `gllu-server report --preview FILE.pdf` writes a report. See the server README for all settings.
@@ -23,7 +25,7 @@ from here as well.
 ### Fixed
 - The prompt to accept updated LibreLinkUp documents read "accept the an updated legal document".
 
-## [1.1.0] – 2026-11-02
+## [1.1.0] – 2026-11-02 (included in 1.3.0)
 
 ### Added
 - Printable PDF report: statistics, time in ranges, insulin & carbs, the AGP with pattern insights, the daily profiles (seven days per page, with note markers and daily totals) and the list of notes, on A4 pages. The font is built in, so the report looks the same everywhere.

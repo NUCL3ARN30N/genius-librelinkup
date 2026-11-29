@@ -28,15 +28,28 @@ fn heading_version(line: &str) -> Option<&str> {
     rest.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-')).next()
 }
 
+/// Versions never released on their own are marked "(included in <version>)" in their heading
+/// and belong to the notes of that release.
 fn changes_in(changelog: &str, version: &str) -> String {
-    let is_heading = |l: &str| l.starts_with("## ");
+    let included = format!("(included in {version})");
     let mut lines = changelog.lines().skip_while(|l| heading_version(l) != Some(version));
     if lines.next().is_none() {
         return String::new();
     }
     let mut out: Vec<String> = Vec::new();
-    for line in lines.take_while(|l| !is_heading(l)) {
+    for line in lines {
         let line = line.trim_end();
+        if line.starts_with("## ") {
+            if !line.contains(&included) {
+                break;
+            }
+            if out.last().is_some_and(|l| !l.is_empty()) {
+                out.push(String::new());
+            }
+            out.push(format!("Version {}", heading_version(line).unwrap_or_default()));
+            out.push(String::new());
+            continue;
+        }
         let text = if let Some(h) = line.strip_prefix("### ") {
             if out.last().is_some_and(|l| !l.is_empty()) {
                 out.push(String::new());
@@ -68,6 +81,13 @@ mod tests {
         assert_eq!(changes_in(log, "0.1.0"), "•  old");
         assert_eq!(changes_in(log, "0.2"), "");
         assert_eq!(changes_in(log, "9.9.9"), "");
+    }
+
+    #[test]
+    fn includes_versions_not_released_on_their_own() {
+        let log = "## [1.3.0] – x\n\nIntro.\n\n### Added\n- c\n\n## [1.2.0] – y (included in 1.3.0)\n\n### Added\n- b\n\n## [1.0.0]\n- a\n";
+        assert_eq!(changes_in(log, "1.3.0"), "Intro.\n\nAdded\n•  c\n\nVersion 1.2.0\n\nAdded\n•  b");
+        assert_eq!(changes_in(log, "1.2.0"), "Added\n•  b");
     }
 
     #[test]

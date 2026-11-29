@@ -170,7 +170,7 @@ cargo deb                        # target/debian/genius-librelinkup_*.deb
 `gllu-opendeck-package` (the installer includes the plugin):
 
 ```powershell
-iscc /DAppVersion=1.0.0 packaging\windows\installer.iss   # target/installer/*.exe
+iscc /DAppVersion=1.3.0 packaging\windows\installer.iss   # target/installer/*.exe
 ```
 
 GitHub Actions (`.github/workflows/build.yml`) builds everything. A `v*` tag publishes a release
