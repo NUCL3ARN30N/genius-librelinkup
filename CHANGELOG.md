@@ -3,6 +3,13 @@
 The app shows the entry of its own version under **About**. Release notes on GitHub are taken
 from here as well.
 
+## [Unreleased]
+
+### Added
+- OpenDeck / Stream Deck plugin: the **Glucose** key shows the current value, unit, trend arrow and the age of the reading, the **Glucose graph** key the value above the last three hours with the target band – coloured with your range colours, grey once the reading is older than 15 minutes, and "offline" when the app is not running. Pressing a key opens the app. Windows and Linux.
+- The Windows installer can install the plugin into OpenDeck (preselected when OpenDeck is found) and updates it with the app. The installer, the `.deb` and every release also carry the plugin file for OpenDeck's *Plugins → Install from file*.
+- The plugin needs no account: the app keeps the current value in a local file only you can read (on Linux in memory only) and deletes it when it quits. Settings → System → "OpenDeck / Stream Deck plugin" turns this off.
+
 ## [1.2.0] – 2026-11-02
 
 ### Added

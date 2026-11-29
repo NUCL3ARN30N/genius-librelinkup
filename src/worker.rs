@@ -184,6 +184,7 @@ pub async fn run(
                 None => break,
                 Some(Cmd::Quit(done)) => {
                     w.flush_store();
+                    crate::live::remove();
                     let _ = done.send(());
                     break;
                 }
@@ -316,6 +317,7 @@ impl Worker {
             dev_mode: s.dev_mode,
             start_minimized: s.start_minimized,
             autostart: s.autostart,
+            deck_plugin: s.deck_plugin,
             theme: match s.dark_mode {
                 None => 0,
                 Some(false) => 1,
@@ -471,6 +473,7 @@ impl Worker {
             Some(t) => format!("{tooltip}\n{}", tr!("Alerts snoozed until {}", t.with_timezone(&Local).format("%H:%M"))),
             None => tooltip,
         };
+        self.write_live(latest, &readings, u, lvl);
         let trend_index = latest.filter(|_| !stale).map(|r| r.trend as i32).unwrap_or(0);
         let unit: SharedString = u.label().into();
         self.ui(move |w| {
@@ -499,6 +502,41 @@ impl Worker {
             d.set_show_stats(look.show_stats);
             tray::update(tray_content, &tooltip);
         });
+    }
+
+    /// Snapshot for the OpenDeck / Stream Deck plugin, see [`crate::live`].
+    fn write_live(&self, latest: Option<Reading>, readings: &[Reading], u: Units, lvl: i32) {
+        // the demo may run next to a real instance and must not replace its values
+        if !self.s.deck_plugin || self.demo || self.wiped {
+            return;
+        }
+        let c = &self.s.appearance.colors;
+        let from = Utc::now() - Duration::seconds(crate::live::RECENT_SECONDS);
+        let snapshot = crate::live::Snapshot {
+            format: crate::live::FORMAT,
+            written: Utc::now().timestamp(),
+            unit: u.label().into(),
+            target_low: self.s.target_low,
+            target_high: self.s.target_high,
+            current: latest.map(|r| crate::live::Current {
+                time: r.time.timestamp(),
+                mg_dl: r.mg_dl,
+                trend: r.trend,
+                text: u.fmt_reading(r.mg_dl),
+                level: lvl,
+            }),
+            recent: readings.iter().filter(|r| r.time >= from).map(|r| (r.time.timestamp(), r.mg_dl)).collect(),
+            colors: crate::live::Colors {
+                very_low: c.very_low.clone(),
+                low: c.low.clone(),
+                target: c.target.clone(),
+                high: c.high.clone(),
+                very_high: c.very_high.clone(),
+            },
+        };
+        if let Err(e) = crate::live::write(&snapshot) {
+            tracing::debug!("writing the plugin snapshot failed: {e}");
+        }
     }
 
     fn push_patients(&self) {
@@ -730,6 +768,7 @@ impl Worker {
             return;
         }
         self.wiped = true;
+        crate::live::remove();
         // dropped without flushing: unsaved readings would only recreate the files
         self.store = None;
         let mut failed: Vec<String> = Vec::new();
@@ -1559,6 +1598,7 @@ impl Worker {
         s.dev_mode = ui.dev_mode;
         s.start_minimized = ui.start_minimized;
         s.autostart = ui.autostart;
+        s.deck_plugin = ui.deck_plugin;
         s.dark_mode = match ui.theme {
             1 => Some(false),
             2 => Some(true),
@@ -1589,6 +1629,9 @@ impl Worker {
         }
         if !s.remember_passphrase && old.remember_passphrase {
             secrets::forget_passphrase();
+        }
+        if !s.deck_plugin && old.deck_plugin {
+            crate::live::remove();
         }
         self.devlog.set_enabled(s.dev_mode);
         self.client.set_identity(s.identity.clone());

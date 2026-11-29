@@ -15,6 +15,7 @@ permissions:
 #   genius-librelinkup-<v>-windows-x64.exe  Windows portable exe
 #   genius-librelinkup_<v>-1_amd64.deb      Linux package
 #   gllu-server-<v>-linux-x64               caching server binary (glibc ≥ 2.35)
+#   genius-librelinkup-opendeck-<v>.streamDeckPlugin  OpenDeck / Stream Deck plugin (Windows + Linux)
 #   SHA256SUMS.txt                          checksums of all of the above (required by the updater)
 
 jobs:
@@ -25,11 +26,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --exclude gllu-server
-      - run: cargo build --release -p genius-librelinkup
+      - run: cargo build --release -p genius-librelinkup -p gllu-opendeck
       - name: Installer and portable exe
         shell: pwsh
         run: |
           $version = ((cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq 'genius-librelinkup').version
+          # the installer bundles the plugin (Windows only); the release gets one for both systems
+          target\release\gllu-opendeck-package.exe
           & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" /DAppVersion=$version packaging\windows\installer.iss
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item target\installer\*.exe out\
@@ -38,6 +41,10 @@ jobs:
         with:
           name: windows
           path: out/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opendeck-bin-windows
+          path: target/release/gllu-opendeck.exe
 
   linux:
     # 22.04 keeps the glibc requirement low (Debian 12, Ubuntu 22.04 and newer)
@@ -49,7 +56,9 @@ jobs:
       - name: System libraries for Slint
         run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libwayland-dev
       - run: cargo test --workspace
-      - run: cargo build --release -p genius-librelinkup -p gllu-server
+      - run: cargo build --release -p genius-librelinkup -p gllu-server -p gllu-opendeck
+      # the .deb ships the plugin file (Linux only) for OpenDeck's Install from file
+      - run: target/release/gllu-opendeck-package
       - run: cargo install cargo-deb --locked
       - run: cargo deb -p genius-librelinkup --no-build
       - name: Collect
@@ -62,6 +71,37 @@ jobs:
         with:
           name: linux
           path: out/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opendeck-bin-linux
+          path: target/release/gllu-opendeck
+
+  # one plugin file with the Windows and the Linux binary
+  opendeck:
+    needs: [windows, linux]
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v8
+        with:
+          name: opendeck-bin-windows
+          path: bins
+      - uses: actions/download-artifact@v8
+        with:
+          name: opendeck-bin-linux
+          path: bins
+      - run: cargo build --release -p gllu-opendeck --bin gllu-opendeck-package
+      - name: Package
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name=="gllu-opendeck") | .version')
+          target/release/gllu-opendeck-package --windows bins/gllu-opendeck.exe --linux bins/gllu-opendeck \
+            --out out --file "genius-librelinkup-opendeck-$version.streamDeckPlugin"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: opendeck
+          path: out/*.streamDeckPlugin
 
   docker:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -95,7 +135,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, linux]
+    needs: [windows, linux, opendeck]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -121,6 +161,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: linux
+          path: assets
+      - uses: actions/download-artifact@v8
+        with:
+          name: opendeck
           path: assets
       - name: Checksums
         run: cd assets && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt

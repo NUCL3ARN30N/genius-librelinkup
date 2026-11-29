@@ -4,6 +4,7 @@ mod about;
 mod alerts;
 mod config;
 mod icon;
+mod live;
 mod mail;
 mod migrate;
 mod platform;

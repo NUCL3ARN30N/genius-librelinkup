@@ -190,6 +190,8 @@ pub struct Settings {
     pub dev_mode: bool,
     pub start_minimized: bool,
     pub autostart: bool,
+    /// Keep the current value in a local file for the OpenDeck / Stream Deck plugin (`live`).
+    pub deck_plugin: bool,
     pub dark_mode: Option<bool>,
     /// "" follows the system, "en" or "de"
     pub language: String,
@@ -233,6 +235,7 @@ impl Default for Settings {
             dev_mode: false,
             start_minimized: false,
             autostart: false,
+            deck_plugin: true,
             dark_mode: None,
             language: String::new(),
             appearance: Appearance::default(),

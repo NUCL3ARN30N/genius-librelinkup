@@ -768,6 +768,9 @@ msgstr "Protokollordner öffnen"
 msgid "Open source on GitHub"
 msgstr "Open Source auf GitHub"
 
+msgid "OpenDeck / Stream Deck plugin"
+msgstr "OpenDeck-/Stream-Deck-Plugin"
+
 msgid "PDF"
 msgstr "PDF"
 
@@ -980,6 +983,9 @@ msgstr "Pfeil als eigenes Tray-Symbol anzeigen"
 
 msgid "Show the trend arrow"
 msgstr "Trendpfeil anzeigen"
+
+msgid "Shares the current value with the plugin through a file only you can read. Install the plugin in OpenDeck under Plugins → Install from file"
+msgstr "Gibt den aktuellen Wert über eine nur für dich lesbare Datei an das Plugin weiter. Installiere das Plugin in OpenDeck unter Plugins → Install from file"
 
 msgid "Shows the API log (secrets and personal data redacted)"
 msgstr "Zeigt das API-Protokoll (Geheimnisse und persönliche Daten geschwärzt)"

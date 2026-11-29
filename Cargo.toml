@@ -12,7 +12,7 @@ categories = ["gui"]
 build = "build.rs"
 
 [workspace]
-members = [".", "core", "server"]
+members = [".", "core", "server", "opendeck"]
 resolver = "3"
 
 [dependencies]
@@ -75,4 +75,6 @@ assets = [
     ["README.md", "usr/share/doc/genius-librelinkup/README.md", "644"],
     # licence of the Noto Sans font embedded for the PDF reports
     ["core/assets/fonts/OFL.txt", "usr/share/doc/genius-librelinkup/fonts-OFL.txt", "644"],
+    # OpenDeck plugin for Plugins → Install from file, built by gllu-opendeck-package
+    ["target/opendeck/genius-librelinkup.streamDeckPlugin", "usr/share/genius-librelinkup/", "644"],
 ]

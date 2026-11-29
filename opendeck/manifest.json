@@ -1,0 +1,41 @@
+{
+  "Name": "Genius LibreLinkUp",
+  "Version": "@VERSION@",
+  "Author": "Lukas Kulmer",
+  "Description": "Your FreeStyle Libre glucose from the Genius LibreLinkUp desktop app on a key: the current value, the trend arrow and the last three hours. Unofficial, not affiliated with Abbott. Never make treatment decisions based on it.",
+  "URL": "https://github.com/NUCL3ARN30N/genius-librelinkup",
+  "Icon": "imgs/plugin",
+  "Category": "Genius LibreLinkUp",
+  "CategoryIcon": "imgs/category",
+  "CodePath": "bin/gllu-opendeck.exe",
+  "CodePathWin": "bin/gllu-opendeck.exe",
+  "CodePathLin": "bin/gllu-opendeck",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.4" },
+  "OS": [
+    { "Platform": "windows", "MinimumVersion": "10" },
+    { "Platform": "linux", "MinimumVersion": "0" }
+  ],
+  "Actions": [
+    {
+      "UUID": "io.github.nucl3arn30n.genius-librelinkup.value",
+      "Name": "Glucose",
+      "Icon": "imgs/action-value",
+      "Tooltip": "Current glucose value and trend. Press the key to open Genius LibreLinkUp.",
+      "Controllers": ["Keypad"],
+      "SupportedInMultiActions": false,
+      "UserTitleEnabled": false,
+      "States": [{ "Image": "imgs/key-value", "ShowTitle": false }]
+    },
+    {
+      "UUID": "io.github.nucl3arn30n.genius-librelinkup.graph",
+      "Name": "Glucose graph",
+      "Icon": "imgs/action-graph",
+      "Tooltip": "Current glucose value with the last three hours. Press the key to open Genius LibreLinkUp.",
+      "Controllers": ["Keypad"],
+      "SupportedInMultiActions": false,
+      "UserTitleEnabled": false,
+      "States": [{ "Image": "imgs/key-graph", "ShowTitle": false }]
+    }
+  ]
+}

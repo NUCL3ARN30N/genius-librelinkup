@@ -42,6 +42,7 @@ export struct UiSettings {
     dev-mode: bool,
     start-minimized: bool,
     autostart: bool,
+    deck-plugin: bool,
     theme: int,
     // 0 system, 1 English, 2 German
     language: int,
@@ -778,6 +779,7 @@ component SettingsPage inherits Rectangle {
         dev-mode.checked = s.dev-mode;
         start-min.checked = s.start-minimized;
         autostart.checked = s.autostart;
+        deck-plugin.checked = s.deck-plugin;
         product.text = s.product;
         version.text = s.version;
     }
@@ -811,6 +813,7 @@ component SettingsPage inherits Rectangle {
             dev-mode: dev-mode.checked,
             start-minimized: start-min.checked,
             autostart: autostart.checked,
+            deck-plugin: deck-plugin.checked,
             theme: theme.selected,
             language: language.selected,
             product: product.text,
@@ -1289,6 +1292,10 @@ component SettingsPage inherits Rectangle {
                     title: @tr("System");
                     start-min := MSwitch { text: @tr("Start minimized to tray"); }
                     autostart := MSwitch { text: @tr("Start when I sign in"); }
+                    deck-plugin := MSwitch {
+                        text: @tr("OpenDeck / Stream Deck plugin");
+                        supporting: @tr("Shares the current value with the plugin through a file only you can read. Install the plugin in OpenDeck under Plugins → Install from file");
+                    }
                     dev-mode := MSwitch {
                         text: @tr("Developer mode");
                         supporting: @tr("Shows the API log (secrets and personal data redacted)");

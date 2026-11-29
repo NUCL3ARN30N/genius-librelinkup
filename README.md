@@ -51,6 +51,7 @@ genius-librelinkup --tray-preview <dir>   # write magnified tray icon sheets (16
 | 13 | **Built-in updater**           | Checks the [GitHub releases](https://github.com/NUCL3ARN30N/genius-librelinkup/releases) every 12 h (or on demand) and updates in place: silent installer run, portable exe swap, or `apt` via `pkexec` for the `.deb`. Downloads are only installed when they match the release's `SHA256SUMS.txt`                                                                                                                      |
 | 14 | **OS keychain**                | Credentials, the log passphrase and the server token live in Windows Credential Manager or Secret Service, never in plain files                                                                                                                                                                                                                                                                                          |
 | 15 | **Desktop niceties**           | Autostart, start-minimized, light/dark/system theme, mmol/L or mg/dL units                                                                                                                                                                                                                                                                                                                                               |
+| 15a | **OpenDeck / Stream Deck plugin** | The current value, trend and the last three hours on a key, coloured by range. Installed with the Windows setup or via OpenDeck's *Plugins → Install from file*; it reads the running app's local snapshot and needs no account. See [opendeck/README.md](opendeck/README.md) |
 | 16 | **About page**                 | Version, what's new (from [CHANGELOG.md](CHANGELOG.md)) and links to this repository, issues, releases, documentation and the licence                                                                                                                                                                                                                                                                                    |
 
 ## Reports
@@ -112,6 +113,7 @@ Remove-Item Env:LLU_PASSWORD
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | **Settings**              | `%APPDATA%\genius-librelinkup\genius-librelinkup\config\settings.json`                                                | `~/.config/genius-librelinkup/settings.json` |
 | **Glucose log (default)** | `%APPDATA%\genius-librelinkup\genius-librelinkup\data\log\` | `~/.local/share/genius-librelinkup/log/`                |                                              |
+| **OpenDeck snapshot**     | `%LOCALAPPDATA%\genius-librelinkup\genius-librelinkup\data\live.json` (only while the app runs) | `$XDG_RUNTIME_DIR/genius-librelinkup/live.json` |
 | **App/API log**           | `%LOCALAPPDATA%\genius-librelinkup\genius-librelinkup\data\app-logs\` | `~/.local/share/genius-librelinkup/app-logs/` |                                              |
 
 Log format: `vault.json` (KDF parameters, salt, check value) plus one `glucose-YYYY-MM.gllu` file per
@@ -147,29 +149,33 @@ The repository is a Cargo workspace:
 | **`.`** (`genius-librelinkup`) | Desktop app (Slint UI, tray, updater)                         |
 | **`core/`** (`gllu-core`)      | LibreLinkUp client, encrypted store, sync protocol, demo data |
 | **`server/`** (`gllu-server`)  | Caching server, see [server/README.md](server/README.md)      |
+| **`opendeck/`** (`gllu-opendeck`) | OpenDeck / Stream Deck plugin, see [opendeck/README.md](opendeck/README.md) |
 
 ```bash
 cargo build --release                  # desktop app: target/release/genius-librelinkup(.exe)
 cargo build --release -p gllu-server   # caching server (no GUI dependencies)
+cargo build --release -p gllu-opendeck && target/release/gllu-opendeck-package   # OpenDeck plugin → target/opendeck/
 cargo test --workspace
 ```
 
-**Linux (.deb)** – needs `libfontconfig1-dev libxkbcommon-dev` (and `libwayland-dev` for Wayland):
+**Linux (.deb)** – needs `libfontconfig1-dev libxkbcommon-dev` (and `libwayland-dev` for Wayland), and the
+OpenDeck plugin file from `gllu-opendeck-package` (see above):
 
 ```bash
 cargo install cargo-deb
 cargo deb                        # target/debian/genius-librelinkup_*.deb
 ```
 
-**Windows installer** – [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+**Windows installer** – [Inno Setup 6](https://jrsoftware.org/isinfo.php), after building the app and running
+`gllu-opendeck-package` (the installer includes the plugin):
 
 ```powershell
 iscc /DAppVersion=1.0.0 packaging\windows\installer.iss   # target/installer/*.exe
 ```
 
 GitHub Actions (`.github/workflows/build.yml`) builds everything. A `v*` tag publishes a release
-with the installer, the portable exe, the `.deb`, the `gllu-server` Linux binary and
-`SHA256SUMS.txt` (the updater relies on these asset names), and pushes the server image to
+with the installer, the portable exe, the `.deb`, the `gllu-server` Linux binary, the OpenDeck plugin
+(one file for Windows and Linux) and `SHA256SUMS.txt` (the updater relies on these asset names), and pushes the server image to
 `ghcr.io/nucl3arn30n/gllu-server`. The release notes are the version's section of
 [CHANGELOG.md](CHANGELOG.md), which the app also shows under *About*.
 

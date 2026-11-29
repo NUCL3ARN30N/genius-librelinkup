@@ -1,0 +1,27 @@
+[package]
+name = "gllu-opendeck"
+version = "1.2.0"
+edition = "2024"
+description = "OpenDeck / Stream Deck plugin of Genius LibreLinkUp: the current glucose value on a key"
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "gllu-opendeck"
+path = "src/main.rs"
+
+# builds the .sdPlugin folder and the .streamDeckPlugin file, see README.md
+[[bin]]
+name = "gllu-opendeck-package"
+path = "src/bin/package.rs"
+
+[dependencies]
+base64 = "0.22.1"
+directories = "6.0.0"
+# the font is built in, so no system fonts: keys look the same everywhere (also in a Flatpak)
+resvg = { version = "0.48.1", default-features = false, features = ["text"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tiny-skia = { version = "0.12.0", default-features = false, features = ["std", "simd", "png-format"] }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+zip = { version = "9.2.2", default-features = false, features = ["deflate-flate2-zlib-rs"] }
