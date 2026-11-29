@@ -16,6 +16,8 @@
 > ⚠️ Not affiliated with Abbott. It uses the undocumented LibreLinkUp API, which can change at any
 > time. Never make treatment decisions based on this app – use your sensor reader / official app.
 
+![The dashboard: current value, last 24 hours and the last-12-hours graph with notes](docs/screenshots/dashboard.png)
+
 ## Quick Start
 
 Download the installer, portable exe or `.deb` from the
@@ -30,6 +32,32 @@ genius-librelinkup --demo       # synthetic data, no account, writes nothing per
 genius-librelinkup --probe      # terminal API check, see below
 genius-librelinkup --tray-preview <dir>   # write magnified tray icon sheets (16/20/24/32 px)
 ```
+
+## Screenshots
+
+All taken from `--demo` with synthetic data.
+
+**Tray:** the value and the trend arrow as two icons, the tooltip, and the menu (snooze alerts, refresh, quit).
+
+<img src="docs/screenshots/tray.png" alt="Tray icons with tooltip and menu" width="436">
+
+| Light | Dark |
+| ----- | ---- |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Dashboard in the dark theme](docs/screenshots/dashboard-dark.png) |
+| ![Reports: statistics, time in ranges, AGP, pattern insights](docs/screenshots/reports.png) | ![Reports in the dark theme](docs/screenshots/reports-dark.png) |
+
+| Appearance | Settings |
+| ---------- | -------- |
+| ![Appearance: tray icon style and range colours](docs/screenshots/appearance.png) | ![Settings: account, caching server, display, notifications](docs/screenshots/settings.png) |
+
+| Sign-in | About |
+| ------- | ----- |
+| ![Sign-in with a LibreLinkUp follower account](docs/screenshots/login.png) | ![About: links and what's new](docs/screenshots/about.png) |
+
+**OpenDeck / Stream Deck plugin:** the Glucose key and the Glucose graph key in range, high, low,
+in mg/dL, and while the app is not running.
+
+![OpenDeck keys](docs/screenshots/opendeck.png)
 
 ## Features
 
