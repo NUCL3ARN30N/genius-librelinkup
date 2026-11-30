@@ -1,8 +1,8 @@
 ; Inno Setup script – builds a per-user installer (no admin rights needed).
-; iscc /DAppVersion=1.3.0 packaging\windows\installer.iss
+; iscc /DAppVersion=1.4.0 packaging\windows\installer.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.3.0"
+  #define AppVersion "1.4.0"
 #endif
 
 ; OpenDeck plugin, built before this script by gllu-opendeck-package (see opendeck/README.md)

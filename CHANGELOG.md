@@ -3,6 +3,12 @@
 The app shows the entry of its own version under **About**. Release notes on GitHub are taken
 from here as well.
 
+## [1.4.0] – 2026-11-30
+
+### Added
+- The tray can show the change over the last 5 minutes (the "delta", e.g. `+0.3` or `-12`) as another icon after the trend arrow – also on its own, without the arrow. Turn it on under Appearance → Tray icon → "Show the change over 5 minutes". It compares with the reading closest to 5 minutes earlier (scaled to 5 minutes when only an older one is there, up to 15 minutes back) and shows "-" when there is none or the reading is LO/HI.
+- The tray tooltip shows the change as well, e.g. "6.2 mmol/L ↗ Rising (+0.3 in 5 min)".
+
 ## [1.3.0] – 2026-11-29
 
 The first release since 1.0.0: it also brings everything from 1.1.0 and 1.2.0 below, which were not released on their own.
