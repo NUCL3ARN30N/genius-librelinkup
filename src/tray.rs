@@ -1,5 +1,5 @@
-//! System tray icons (Windows notification area / StatusNotifierItem on Linux): the value, and
-//! optionally the trend arrow as a second icon. Must be created and updated on the UI thread.
+//! System tray icons (Windows notification area / StatusNotifierItem on Linux): the value,
+//! optionally the trend arrow as a second icon and the change over 5 minutes as a third. Must be created and updated on the UI thread.
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -24,6 +24,8 @@ pub enum TrayAction {
 pub struct TrayContent {
     pub text: String,
     pub trend: u8,
+    /// change over the last 5 minutes, e.g. "+0.3"; "-" when unknown
+    pub delta: String,
     pub color: Rgba,
     pub style: TrayStyle,
 }
@@ -38,6 +40,7 @@ impl TrayContent {
 enum Kind {
     Value,
     Arrow,
+    Delta,
 }
 
 impl Kind {
@@ -45,6 +48,7 @@ impl Kind {
         match self {
             Kind::Value => "genius-librelinkup",
             Kind::Arrow => "genius-librelinkup-trend",
+            Kind::Delta => "genius-librelinkup-delta",
         }
     }
 
@@ -52,6 +56,7 @@ impl Kind {
         match self {
             Kind::Value => trayicon::render(&c.text, c.trend, c.color, &c.style, size),
             Kind::Arrow => trayicon::render_arrow(c.trend, c.color, &c.style, size),
+            Kind::Delta => trayicon::render(&c.delta, 0, c.color, &TrayStyle { arrow: false, ..c.style.clone() }, size),
         }
     }
 }
@@ -65,6 +70,7 @@ struct Slot {
 struct Tray {
     value: Option<Slot>,
     arrow: Option<Slot>,
+    delta: Option<Slot>,
 }
 
 thread_local! {
@@ -120,6 +126,7 @@ pub fn init(on_action: impl Fn(TrayAction) + Send + Sync + 'static) -> bool {
     let content = TrayContent {
         text: "-".into(),
         trend: 0,
+        delta: String::new(),
         color: [0x75, 0x75, 0x75, 0xff],
         style: TrayStyle { arrow: false, ..TrayStyle::default() },
     };
@@ -149,7 +156,7 @@ pub fn init(on_action: impl Fn(TrayAction) + Send + Sync + 'static) -> bool {
         _ => {}
     }));
 
-    TRAY.with(|t| *t.borrow_mut() = Some(Tray { value: Some(value), arrow: None }));
+    TRAY.with(|t| *t.borrow_mut() = Some(Tray { value: Some(value), arrow: None, delta: None }));
     true
 }
 
@@ -196,13 +203,22 @@ pub fn update(content: TrayContent, tooltip: &str) {
         let mut t = t.borrow_mut();
         let Some(tray) = t.as_mut() else { return };
         let separate = content.separate_arrow();
-        let mut value_content = content.clone();
+        let with_delta = content.style.delta;
+        // each icon only compares what it shows, so it is re-rendered only when that changes
+        let mut value_content = TrayContent { delta: String::new(), ..content.clone() };
         if separate {
             // the arrow has its own icon, the number gets the full width
             value_content.style.arrow = false;
         }
+        let arrow_content = TrayContent { text: String::new(), delta: String::new(), ..content.clone() };
+        let delta_content = TrayContent { text: String::new(), trend: 0, ..content };
+        if separate && tray.arrow.is_none() {
+            // icons are placed in the order they are added: keep the change after the arrow
+            tray.delta = None;
+        }
         sync_slot(&mut tray.value, Kind::Value, &value_content, tooltip, true);
-        sync_slot(&mut tray.arrow, Kind::Arrow, &content, tooltip, separate);
+        sync_slot(&mut tray.arrow, Kind::Arrow, &arrow_content, tooltip, separate);
+        sync_slot(&mut tray.delta, Kind::Delta, &delta_content, tooltip, with_delta);
     });
 }
 
@@ -213,6 +229,7 @@ pub fn rebuild() {
         if let Some(tray) = t.borrow_mut().as_mut() {
             tray.value = None;
             tray.arrow = None;
+            tray.delta = None;
         }
     });
 }

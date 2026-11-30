@@ -453,18 +453,33 @@ impl Worker {
             Some(r) => {
                 let color = if stale { [0x75, 0x75, 0x75, 0xff] } else { range_rgba(&look.colors, lvl) };
                 let (arrow, text) = trend_arrow(r.trend);
+                let delta = if stale { None } else { alerts::delta(&readings, &r).map(|d| u.fmt_delta(d)) };
+                let change = delta.as_ref().map(|d| format!(" ({})", tr!("{} in 5 min", d))).unwrap_or_default();
                 (
                     tray::TrayContent {
                         text: u.fmt_reading(r.mg_dl),
                         trend: if stale { 0 } else { r.trend },
+                        delta: delta.unwrap_or_else(|| "-".into()),
                         color,
                         style: look.tray.clone(),
                     },
-                    format!("{} {} {arrow} {}\n{}", u.fmt_reading(r.mg_dl), u.label(), gllu_core::i18n::tr(text), ui_model::age_text(r.time)),
+                    format!(
+                        "{} {} {arrow} {}{change}\n{}",
+                        u.fmt_reading(r.mg_dl),
+                        u.label(),
+                        gllu_core::i18n::tr(text),
+                        ui_model::age_text(r.time)
+                    ),
                 )
             }
             None => (
-                tray::TrayContent { text: "-".into(), trend: 0, color: [0x75, 0x75, 0x75, 0xff], style: look.tray.clone() },
+                tray::TrayContent {
+                    text: "-".into(),
+                    trend: 0,
+                    delta: "-".into(),
+                    color: [0x75, 0x75, 0x75, 0xff],
+                    style: look.tray.clone(),
+                },
                 tr!("Genius LibreLinkUp – no data").into(),
             ),
         };
@@ -1786,6 +1801,7 @@ fn appearance_from_ui(ui: &UiAppearance, old: &Appearance) -> Appearance {
             text_color: ui.tray_text.clamp(0, 2) as u8,
             font: ui.tray_font.clamp(0, 2) as u8,
             arrow_separate: ui.tray_arrow_separate,
+            delta: ui.tray_delta,
         },
     }
 }
@@ -1811,18 +1827,20 @@ impl Worker {
             tray_shape: a.tray.shape as i32,
             tray_arrow: a.tray.arrow,
             tray_arrow_separate: a.tray.arrow_separate,
+            tray_delta: a.tray.delta,
             tray_text: a.tray.text_color as i32,
             tray_font: a.tray.font as i32,
         };
         // preview with the live value if there is one
         let u = self.units();
-        let (text, trend, color) = match self.patient.as_ref().and_then(|p| p.current) {
+        let (text, trend, color, delta) = match self.patient.as_ref().and_then(|p| p.current) {
             Some(r) => (
                 u.fmt_reading(r.mg_dl),
                 r.trend,
                 range_rgba(&a.colors, level(r.mg_dl, self.s.target_low, self.s.target_high)),
+                alerts::delta(&self.recent(1), &r).map(|d| u.fmt_delta(d)).unwrap_or_else(|| "-".into()),
             ),
-            None => (u.fmt(112.0), 4, range_rgba(&a.colors, 3)),
+            None => (u.fmt(112.0), 4, range_rgba(&a.colors, 3), u.fmt_delta(5.0)),
         };
         self.ui(move |w| {
             let t = w.global::<Theme>();
@@ -1848,11 +1866,21 @@ impl Worker {
                     slint::Image::default()
                 }
             };
+            let delta_style = TrayStyle { arrow: false, ..a.tray.clone() };
+            let delta_image = |size: u32| {
+                if a.tray.delta {
+                    to_image(trayicon::render(&delta, 0, color, &delta_style, size), size)
+                } else {
+                    slint::Image::default()
+                }
+            };
             b.set_tray_preview(image(64));
             b.set_tray_arrow_preview(arrow_image(64));
+            b.set_tray_delta_preview(delta_image(64));
             let actual = trayicon::tray_size();
             b.set_tray_preview_actual(image(actual));
             b.set_tray_arrow_preview_actual(arrow_image(actual));
+            b.set_tray_delta_preview_actual(delta_image(actual));
             b.set_tray_actual_size(actual as i32);
             if full {
                 b.set_appearance(ui_a);

@@ -114,6 +114,9 @@ msgstr "Darstellung"
 msgid "As a second tray icon next to the number"
 msgstr "Als zweites Tray-Symbol neben der Zahl"
 
+msgid "As another tray icon after the arrow, e.g. +0.3 or -12 – also without the arrow. Windows may first put it among the hidden icons."
+msgstr "Als weiteres Tray-Symbol nach dem Pfeil, z. B. +0,3 oder -12 – auch ohne Pfeil. Windows legt es eventuell zuerst zu den ausgeblendeten Symbolen."
+
 msgid "At this rate about {} in {} minutes."
 msgstr "In diesem Tempo etwa {} in {} Minuten."
 
@@ -981,6 +984,9 @@ msgstr "Karte mit der 24-Stunden-Statistik anzeigen"
 msgid "Show the arrow as a separate tray icon"
 msgstr "Pfeil als eigenes Tray-Symbol anzeigen"
 
+msgid "Show the change over 5 minutes"
+msgstr "Änderung in 5 Minuten anzeigen"
+
 msgid "Show the trend arrow"
 msgstr "Trendpfeil anzeigen"
 
@@ -1430,6 +1436,9 @@ msgstr "{} g/Tag"
 
 msgid "{} h ago"
 msgstr "vor {} h"
+
+msgid "{} in 5 min"
+msgstr "{} in 5 min"
 
 msgid "{} min ago"
 msgstr "vor {} min"

@@ -105,7 +105,7 @@ fn write_tray_previews(dir: &std::path::Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let samples = [("6.2", 4u8, [0x2e, 0x7d, 0x32, 0xff]), ("112", 1, [0xf9, 0xa8, 0x25, 0xff]), ("3.4", 2, [0xd3, 0x2f, 0x2f, 0xff])];
     for size in [16u32, 20, 24, 32] {
-        // rows 0–3: number with arrow per shape; rows 4–7: number alone and the separate arrow icons
+        // rows 0–3: number with arrow per shape; rows 4–7: number alone, the separate arrow icons and the change icon
         let (cols, rows) = (samples.len() as u32 * 3, 8u32);
         let cell = size + 4;
         let (w, h) = (cols * cell, rows * cell);
@@ -127,7 +127,7 @@ fn write_tray_previews(dir: &std::path::Path) -> Result<()> {
         for shape in 0..4u8 {
             for font in 0..3u8 {
                 for (si, (text, trend, color)) in samples.iter().enumerate() {
-                    let style = config::TrayStyle { shape, font, arrow: true, text_color: 0, arrow_separate: false };
+                    let style = config::TrayStyle { shape, font, arrow: true, text_color: 0, arrow_separate: false, delta: false };
                     blit(&trayicon::render(text, *trend, *color, &style, size), si as u32 * 3 + font as u32, shape as u32);
                 }
             }
@@ -137,6 +137,8 @@ fn write_tray_previews(dir: &std::path::Path) -> Result<()> {
             for trend in 0..=5u8 {
                 blit(&trayicon::render_arrow(trend, color, &style, size), 2 + trend as u32, 4 + shape as u32);
             }
+            let plain = config::TrayStyle { arrow: false, ..style };
+            blit(&trayicon::render("+0.3", 0, color, &plain, size), 8, 4 + shape as u32);
         }
         let zoom = 8;
         let mut big = vec![0u8; (w * zoom * h * zoom * 4) as usize];

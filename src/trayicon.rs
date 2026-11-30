@@ -57,6 +57,7 @@ fn estimated_width(text: &str, font: u8) -> f32 {
         .map(|c| match c {
             '.' | ',' => 0.28,
             '-' => 0.4,
+            '+' => 0.5,
             _ => 0.58,
         })
         .sum::<f32>()
@@ -256,7 +257,7 @@ pub fn svg(text: &str, trend: u8, color: Rgba, style: &TrayStyle, n: u32) -> Str
         fs *= 0.86;
     }
     let cy = content_center(style, n);
-    let escaped: String = text.chars().filter(|c| c.is_ascii_alphanumeric() || ".,-".contains(*c)).collect();
+    let escaped: String = text.chars().filter(|c| c.is_ascii_alphanumeric() || ".,-+".contains(*c)).collect();
     let attrs = format!(r#"font-family="{family}" font-weight="700" font-stretch="{stretch}" font-size="{fs:.2}" fill="{fg}""#);
     let max_h = n - 2.0 * pad;
     match measure_text(&format!(r#"<text x="0" y="0" {attrs}>{escaped}</text>"#), n) {
@@ -394,8 +395,8 @@ mod tests {
         for shape in 0..4 {
             for font in 0..3 {
                 for arrow_separate in [false, true] {
-                    let style = TrayStyle { shape, font, arrow: true, text_color: 0, arrow_separate };
-                    for (text, trend) in [("6.2", 4), ("112", 1), ("LO", 0), ("-", 3)] {
+                    let style = TrayStyle { shape, font, arrow: true, text_color: 0, arrow_separate, delta: false };
+                    for (text, trend) in [("6.2", 4), ("112", 1), ("LO", 0), ("-", 3), ("+0.3", 0), ("-12", 0)] {
                         for size in [16, 24, 48] {
                             let s = svg(text, trend, [0x2e, 0x7d, 0x32, 0xff], &style, size);
                             usvg::Tree::from_str(&s, &opt).unwrap_or_else(|e| panic!("{e}: {s}"));

@@ -65,6 +65,7 @@ export struct UiAppearance {
     tray-shape: int,
     tray-arrow: bool,
     tray-arrow-separate: bool,
+    tray-delta: bool,
     tray-text: int,
     tray-font: int,
 }
@@ -257,6 +258,9 @@ export global SettingsBridge {
     // the separate trend-arrow icon (empty when the arrow is part of the number icon)
     in property <image> tray-arrow-preview;
     in property <image> tray-arrow-preview-actual;
+    // the change icon (empty when it is off)
+    in property <image> tray-delta-preview;
+    in property <image> tray-delta-preview-actual;
     in property <int> tray-actual-size: 16;
     callback save(UiSettings);
     callback appearance-changed(UiAppearance);
@@ -1374,6 +1378,7 @@ component AppearancePage inherits Rectangle {
         shape.selected = a.tray-shape;
         arrow.checked = a.tray-arrow;
         arrow-separate.checked = a.tray-arrow-separate;
+        delta.checked = a.tray-delta;
         ink.selected = a.tray-text;
         font.selected = a.tray-font;
     }
@@ -1394,6 +1399,7 @@ component AppearancePage inherits Rectangle {
             tray-shape: shape.selected,
             tray-arrow: arrow.checked,
             tray-arrow-separate: arrow-separate.checked,
+            tray-delta: delta.checked,
             tray-text: ink.selected,
             tray-font: font.selected,
         };
@@ -1415,7 +1421,8 @@ component AppearancePage inherits Rectangle {
                 HorizontalLayout {
                     spacing: 24px;
                     Rectangle {
-                        width: arrow.checked && arrow-separate.checked ? 176px : 132px;
+                        // 132px for one icon, 44px more for each further icon
+                        width: 132px + ((arrow.checked && arrow-separate.checked ? 1 : 0) + (delta.checked ? 1 : 0)) * 44px;
                         height: 132px;
                         border-radius: Theme.radius-m;
                         background: Theme.dark ? #202020 : #f3f3f3;
@@ -1425,11 +1432,13 @@ component AppearancePage inherits Rectangle {
                             alignment: center;
                             spacing: 10px;
                             property <bool> two: arrow.checked && arrow-separate.checked;
+                            property <bool> change: delta.checked;
+                            property <bool> several: two || change;
                             HorizontalLayout {
                                 alignment: center;
                                 spacing: 4px;
                                 Image {
-                                    width: preview.two ? 52px : 64px;
+                                    width: preview.several ? 52px : 64px;
                                     height: self.width;
                                     source: SettingsBridge.tray-preview;
                                     image-rendering: pixelated;
@@ -1438,6 +1447,12 @@ component AppearancePage inherits Rectangle {
                                     width: 52px;
                                     height: self.width;
                                     source: SettingsBridge.tray-arrow-preview;
+                                    image-rendering: pixelated;
+                                }
+                                if preview.change: Image {
+                                    width: 52px;
+                                    height: self.width;
+                                    source: SettingsBridge.tray-delta-preview;
                                     image-rendering: pixelated;
                                 }
                             }
@@ -1454,6 +1469,12 @@ component AppearancePage inherits Rectangle {
                                     width: SettingsBridge.tray-actual-size * 1px;
                                     height: SettingsBridge.tray-actual-size * 1px;
                                     source: SettingsBridge.tray-arrow-preview-actual;
+                                    image-rendering: pixelated;
+                                }
+                                if preview.change: Image {
+                                    width: SettingsBridge.tray-actual-size * 1px;
+                                    height: SettingsBridge.tray-actual-size * 1px;
+                                    source: SettingsBridge.tray-delta-preview-actual;
                                     image-rendering: pixelated;
                                 }
                                 Caption {
@@ -1504,6 +1525,11 @@ component AppearancePage inherits Rectangle {
                             enabled: arrow.checked;
                             text: @tr("Show the arrow as a separate tray icon");
                             supporting: @tr("Keeps the number large and readable. Windows may first put the new icon among the hidden icons – drag it next to the value to keep it visible.");
+                            toggled => { root.emit(); }
+                        }
+                        delta := MSwitch {
+                            text: @tr("Show the change over 5 minutes");
+                            supporting: @tr("As another tray icon after the arrow, e.g. +0.3 or -12 – also without the arrow. Windows may first put it among the hidden icons.");
                             toggled => { root.emit(); }
                         }
                     }

@@ -31,11 +31,13 @@ pub struct TrayStyle {
     pub font: u8,
     /// Show the arrow as a second tray icon, so the number gets the full width.
     pub arrow_separate: bool,
+    /// Show the change over the last 5 minutes ("+0.3") as another tray icon after the arrow.
+    pub delta: bool,
 }
 
 impl Default for TrayStyle {
     fn default() -> Self {
-        Self { shape: 3, arrow: true, text_color: 0, font: 0, arrow_separate: true }
+        Self { shape: 3, arrow: true, text_color: 0, font: 0, arrow_separate: true, delta: false }
     }
 }
 

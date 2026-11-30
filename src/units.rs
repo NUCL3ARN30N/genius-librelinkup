@@ -33,6 +33,13 @@ impl Units {
         }
     }
 
+    /// A change in mg/dL as a signed number: "+0.3", "-12", "+0".
+    pub fn fmt_delta(&self, mg: f32) -> String {
+        let text = self.fmt(mg.abs());
+        let zero = !text.chars().any(|c| c.is_ascii_digit() && c != '0');
+        format!("{}{text}", if mg < 0.0 && !zero { '-' } else { '+' })
+    }
+
     /// A rate of change (mg/dL per minute) with sign and unit: "-2.4 mg/dL", "-0.13 mmol/L".
     pub fn fmt_rate(&self, mg_per_min: f32) -> String {
         format!("{} {}", if mg_per_min >= 0.0 { format!("+{}", self.fmt_rate_number(mg_per_min)) } else { self.fmt_rate_number(mg_per_min) }, self.label())
@@ -105,5 +112,10 @@ mod tests {
         assert_eq!(mg.fmt(112.4), "112");
         assert_eq!(mg.parse("180").unwrap(), 180.0);
         assert_eq!(mg.fmt_reading(30.0), "LO");
+        assert_eq!(mg.fmt_delta(4.6), "+5");
+        assert_eq!(mg.fmt_delta(-12.0), "-12");
+        assert_eq!(mg.fmt_delta(-0.3), "+0");
+        assert_eq!(mmol.fmt_delta(-5.4), "-0.3");
+        assert_eq!(mmol.fmt_delta(-0.5), "+0.0");
     }
 }

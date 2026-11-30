@@ -77,6 +77,24 @@ pub fn fit(readings: &[Reading], minutes: i64) -> Option<(f32, f32)> {
     Some((slope, my - slope * mx))
 }
 
+/// Change in mg/dL over the 5 minutes before `latest` (the "delta" of other CGM apps): compared
+/// with the reading closest to 5 minutes earlier – 3 to 15 minutes back, scaled to 5 minutes.
+/// `None` without such a reading or when either value is outside the measuring range (LO/HI).
+pub fn delta(readings: &[Reading], latest: &Reading) -> Option<f32> {
+    let in_range = |r: &Reading| (40.0..=500.0).contains(&r.mg_dl);
+    if !in_range(latest) {
+        return None;
+    }
+    let target = latest.time - Duration::minutes(5);
+    let prev = readings
+        .iter()
+        .filter(|r| (Duration::minutes(3)..=Duration::minutes(15)).contains(&(latest.time - r.time)))
+        .min_by_key(|r| (r.time - target).num_seconds().abs())
+        .filter(|r| in_range(r))?;
+    let minutes = (latest.time - prev.time).num_seconds() as f32 / 60.0;
+    Some((latest.mg_dl - prev.mg_dl) * 5.0 / minutes)
+}
+
 /// Minutes since midnight of "HH:MM".
 pub fn parse_hhmm(s: &str) -> Option<u32> {
     let t = NaiveTime::parse_from_str(s.trim(), "%H:%M").ok()?;
@@ -359,5 +377,26 @@ mod tests {
         let t2 = t0 + Duration::minutes(31);
         assert_eq!(st.snoozed_until(t2), None);
         assert_eq!(st.evaluate_with(&s, &[r(66.0, t2)], t2, false).map(|a| a.kind), Some(AlertKind::Low));
+    }
+
+    #[test]
+    fn delta_over_five_minutes() {
+        let t0 = Utc::now();
+        // 5-minute readings: the one 5 minutes back
+        let rs = curve(t0, 4, 100.0, 3.0);
+        assert_eq!(delta(&rs, rs.last().unwrap()), Some(3.0));
+        // minute readings: still 5 minutes back, not the previous minute
+        let rs: Vec<Reading> = (0..10).map(|i| r(100.0 - i as f32, t0 - Duration::minutes(9 - i))).collect();
+        assert_eq!(delta(&rs, rs.last().unwrap()), Some(-5.0));
+        // 15-minute readings (Libre 2 history): scaled to 5 minutes
+        let rs = vec![r(100.0, t0 - Duration::minutes(15)), r(130.0, t0)];
+        assert_eq!(delta(&rs, &rs[1]), Some(10.0));
+        // nothing recent enough, or LO/HI
+        let rs = vec![r(100.0, t0 - Duration::minutes(20)), r(130.0, t0)];
+        assert_eq!(delta(&rs, &rs[1]), None);
+        let rs = vec![r(100.0, t0 - Duration::minutes(5)), r(30.0, t0)];
+        assert_eq!(delta(&rs, &rs[1]), None);
+        // the latest reading need not be in the list (current value from the connection)
+        assert_eq!(delta(&[r(100.0, t0 - Duration::minutes(5))], &r(104.0, t0)), Some(4.0));
     }
 }
