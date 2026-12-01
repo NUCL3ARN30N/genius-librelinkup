@@ -214,8 +214,13 @@ export global ExportBridge {
     // a glucose log is loaded
     in property <bool> available;
     in-out property <bool> open;
-    // 0 the selected report period, 1 all data
+    // 0 the selected report period, 1 all data, 2 the days `from` to `to`
     in-out property <int> range;
+    // the custom period as typed (YYYY-MM-DD), prefilled with the report period
+    in-out property <string> from;
+    in-out property <string> to;
+    in property <string> period-from;
+    in property <string> period-to;
     // what goes into the email: 0 CSV, 1 PDF report, 2 both
     in-out property <int> format: 2;
     in-out property <string> recipient;
@@ -223,11 +228,11 @@ export global ExportBridge {
     in-out property <string> repeat;
     in-out property <string> error;
     in property <bool> busy;
-    // (range)
-    callback save-csv(int);
-    callback save-pdf(int);
-    // (range, format, recipient, password, repeat)
-    callback send(int, int, string, string, string);
+    // (range, from, to)
+    callback save-csv(int, string, string);
+    callback save-pdf(int, string, string);
+    // (range, from, to, format, recipient, password, repeat)
+    callback send(int, string, string, int, string, string, string);
 
     public function show() {
         ExportBridge.password = "";
@@ -2465,7 +2470,7 @@ export component AppWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             width: 560px;
-            height: ExportBridge.error != "" ? 700px : 640px;
+            height: (ExportBridge.error != "" ? 700px : 640px) + (ExportBridge.range == 2 ? 72px : 0px);
             title: @tr("Export glucose data");
             icon: Icons.download;
             Caption {
@@ -2473,8 +2478,30 @@ export component AppWindow inherits Window {
                 font-size: 13px;
             }
             Segmented {
-                options: [@tr("Last {} days", [7, 14, 30, 90][Reports.period-index]), @tr("All data")];
+                options: [@tr("Last {} days", [7, 14, 30, 90][Reports.period-index]), @tr("All data"), @tr("Custom period")];
                 selected <=> ExportBridge.range;
+                changed(i) => {
+                    if i == 2 && ExportBridge.from == "" && ExportBridge.to == "" {
+                        ExportBridge.from = ExportBridge.period-from;
+                        ExportBridge.to = ExportBridge.period-to;
+                    }
+                    ExportBridge.error = "";
+                }
+            }
+            if ExportBridge.range == 2: HorizontalLayout {
+                spacing: 12px;
+                TextField {
+                    width: (parent.width - 12px) / 2;
+                    label: @tr("First day");
+                    placeholder: "YYYY-MM-DD";
+                    text <=> ExportBridge.from;
+                }
+                TextField {
+                    width: (parent.width - 12px) / 2;
+                    label: @tr("Last day");
+                    placeholder: "YYYY-MM-DD";
+                    text <=> ExportBridge.to;
+                }
             }
             HorizontalLayout {
                 alignment: start;
@@ -2484,14 +2511,14 @@ export component AppWindow inherits Window {
                     kind: 1;
                     icon: Icons.download;
                     enabled: !ExportBridge.busy;
-                    clicked => { ExportBridge.save-pdf(ExportBridge.range); }
+                    clicked => { ExportBridge.save-pdf(ExportBridge.range, ExportBridge.from, ExportBridge.to); }
                 }
                 MButton {
                     text: @tr("Save CSV…");
                     kind: 1;
                     icon: Icons.download;
                     enabled: !ExportBridge.busy;
-                    clicked => { ExportBridge.save-csv(ExportBridge.range); }
+                    clicked => { ExportBridge.save-csv(ExportBridge.range, ExportBridge.from, ExportBridge.to); }
                 }
             }
             Rectangle {
@@ -2534,7 +2561,7 @@ export component AppWindow inherits Window {
                     label: @tr("Repeat password");
                     input-type: password;
                     text <=> ExportBridge.repeat;
-                    accepted => { ExportBridge.send(ExportBridge.range, ExportBridge.format, ExportBridge.recipient, ExportBridge.password, ExportBridge.repeat); }
+                    accepted => { ExportBridge.send(ExportBridge.range, ExportBridge.from, ExportBridge.to, ExportBridge.format, ExportBridge.recipient, ExportBridge.password, ExportBridge.repeat); }
                 }
             }
             if ExportBridge.error != "": Banner { text: ExportBridge.error; }
@@ -2558,7 +2585,7 @@ export component AppWindow inherits Window {
                     kind: 0;
                     icon: Icons.mail;
                     enabled: !ExportBridge.busy && ExportBridge.password != "";
-                    clicked => { ExportBridge.send(ExportBridge.range, ExportBridge.format, ExportBridge.recipient, ExportBridge.password, ExportBridge.repeat); }
+                    clicked => { ExportBridge.send(ExportBridge.range, ExportBridge.from, ExportBridge.to, ExportBridge.format, ExportBridge.recipient, ExportBridge.password, ExportBridge.repeat); }
                 }
             }
         }

@@ -25,6 +25,46 @@ use gllu_core::{count, tr};
 use gllu_core::sync::{self, ClientIdentity, PairingCode, PatientInfo, SyncClient, SyncCredentials, SyncError};
 use slint::ComponentHandle;
 
+/// What the export dialog exports.
+#[derive(Debug, Clone)]
+pub enum ExportRange {
+    /// the period selected on the Reports page
+    Period,
+    All,
+    /// first and last day as typed in the dialog
+    Custom(String, String),
+}
+
+impl ExportRange {
+    /// From the dialog: 0 the report period, 1 all data, 2 the days `from` to `to`.
+    pub fn from_ui(index: i32, from: &str, to: &str) -> Self {
+        match index {
+            1 => Self::All,
+            2 => Self::Custom(from.trim().to_string(), to.trim().to_string()),
+            _ => Self::Period,
+        }
+    }
+}
+
+/// An export period resolved to times: `[from, to)`.
+struct ExportSpan {
+    from: DateTime<Utc>,
+    to: DateTime<Utc>,
+    all: bool,
+}
+
+impl ExportSpan {
+    /// The range for the CSV export (`None` for all data).
+    fn csv_range(&self) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
+        (!self.all).then_some((self.from, self.to))
+    }
+
+    /// The last moment the report covers.
+    fn end(&self, now: DateTime<Utc>) -> DateTime<Utc> {
+        (self.to - Duration::seconds(1)).min(now)
+    }
+}
+
 pub enum Cmd {
     Login { email: String, password: String, remember: bool, server_index: usize },
     Logout,
@@ -42,12 +82,10 @@ pub enum Cmd {
     RemovePassphrase(String),
     ExportSettings(std::path::PathBuf),
     ImportSettings(std::path::PathBuf),
-    /// (file, all data instead of the report period)
-    ExportCsv(std::path::PathBuf, bool),
-    /// (file, all data instead of the report period)
-    ExportPdf(std::path::PathBuf, bool),
+    ExportCsv(std::path::PathBuf, ExportRange),
+    ExportPdf(std::path::PathBuf, ExportRange),
     /// encrypted ZIP with the CSV and/or the PDF report, attached to a new email
-    SendExport { all: bool, csv: bool, pdf: bool, to: String, password: String, repeat: String },
+    SendExport { range: ExportRange, csv: bool, pdf: bool, to: String, password: String, repeat: String },
     ImportCsv(std::path::PathBuf),
     OpenDataFolder,
     ClearDevLog,
@@ -657,6 +695,12 @@ impl Worker {
         };
         let now = Utc::now();
         let from = self.report_from();
+        let (period_from, period_to) = (ui_model::date_text(from), ui_model::date_text(now));
+        self.ui(move |w| {
+            let e = w.global::<ExportBridge>();
+            e.set_period_from(period_from.into());
+            e.set_period_to(period_to.into());
+        });
         let readings = self.readings_between(from, now + Duration::minutes(1));
         let unavailable = unavailable.map(str::to_string).or_else(|| {
             (readings.len() < 12).then(|| {
@@ -1295,10 +1339,9 @@ impl Worker {
                 }
                 Err(e) => self.settings_message(tr!("Import failed: {}", format!("{e:#}"))),
             },
-            Cmd::ExportCsv(path, all) => {
-                let range = self.export_range(all);
+            Cmd::ExportCsv(path, range) => {
                 let res = match &self.store {
-                    Some(st) => st.export_csv(&path, range),
+                    Some(st) => self.export_span(&range).and_then(|span| st.export_csv(&path, span.csv_range())),
                     None => Err(anyhow::anyhow!(tr!("the log is not loaded"))),
                 };
                 match res {
@@ -1308,14 +1351,14 @@ impl Worker {
                     Err(e) => self.settings_message(tr!("Export failed: {}", format!("{e:#}"))),
                 }
             }
-            Cmd::ExportPdf(path, all) => {
-                let res = self.pdf(all).and_then(|pdf| Ok(std::fs::write(&path, pdf)?));
+            Cmd::ExportPdf(path, range) => {
+                let res = self.export_span(&range).and_then(|span| self.pdf(&span)).and_then(|pdf| Ok(std::fs::write(&path, pdf)?));
                 match res {
                     Ok(()) => self.settings_message(tr!("Report saved to {}", path.display())),
                     Err(e) => self.settings_message(tr!("Export failed: {}", format!("{e:#}"))),
                 }
             }
-            Cmd::SendExport { all, csv, pdf, to, password, repeat } => self.send_export(all, csv, pdf, to, &password, &repeat),
+            Cmd::SendExport { range, csv, pdf, to, password, repeat } => self.send_export(&range, csv, pdf, to, &password, &repeat),
             Cmd::ImportCsv(path) => {
                 let res = match &mut self.store {
                     Some(st) => st.import_csv(&path),
@@ -1438,18 +1481,28 @@ impl Worker {
         st.flush()
     }
 
-    /// The export range: the selected report period, or everything (`None`).
-    fn export_range(&self, all: bool) -> Option<(DateTime<Utc>, DateTime<Utc>)> {
-        (!all).then(|| (self.report_from(), Utc::now() + Duration::minutes(1)))
+    /// The times of an export: the selected report period, everything, or the typed days.
+    fn export_span(&self, range: &ExportRange) -> anyhow::Result<ExportSpan> {
+        let now = Utc::now();
+        let end = now + Duration::minutes(1);
+        Ok(match range {
+            ExportRange::Period => ExportSpan { from: self.report_from(), to: end, all: false },
+            ExportRange::All => {
+                let first = self.store.as_ref().and_then(Store::first_time).unwrap_or(now);
+                ExportSpan { from: first, to: end, all: true }
+            }
+            ExportRange::Custom(from, to) => {
+                let (from, to) = ui_model::custom_span(from, to, now)?;
+                ExportSpan { from, to, all: false }
+            }
+        })
     }
 
     /// First and last local date of an export, as YYYY-MM-DD.
-    fn export_dates(&self, all: bool) -> (String, String) {
-        let date = |t: DateTime<Utc>| t.with_timezone(&Local).format("%Y-%m-%d").to_string();
-        let st = self.store.as_ref();
-        let from = if all { st.and_then(Store::first_time).unwrap_or_else(Utc::now) } else { self.report_from() };
-        let to = if all { st.and_then(Store::last_time).unwrap_or_else(Utc::now) } else { Utc::now() };
-        (date(from), date(to))
+    fn export_dates(&self, span: &ExportSpan) -> (String, String) {
+        let now = Utc::now();
+        let last = if span.all { self.store.as_ref().and_then(Store::last_time).unwrap_or(now) } else { span.end(now) };
+        (ui_model::date_text(span.from), ui_model::date_text(last))
     }
 
     /// Where the email ZIPs go (a throw-away folder in demo mode).
@@ -1461,17 +1514,18 @@ impl Worker {
         }
     }
 
-    /// The PDF report of the export range.
-    fn pdf(&self, all: bool) -> anyhow::Result<Vec<u8>> {
-        let st = self.store.as_ref().ok_or_else(|| anyhow::anyhow!(tr!("the glucose log is not loaded")))?;
-        let now = Utc::now();
-        let from = if all { st.first_time().unwrap_or(now) } else { self.report_from() };
-        let readings = self.readings_between(from, now + Duration::minutes(1));
+    /// The PDF report of an export period.
+    fn pdf(&self, span: &ExportSpan) -> anyhow::Result<Vec<u8>> {
+        if self.store.is_none() {
+            anyhow::bail!(tr!("the glucose log is not loaded"));
+        }
+        let (from, now) = (span.from, span.end(Utc::now()));
+        let readings = self.readings_between(from, span.to);
         if readings.is_empty() {
             anyhow::bail!(tr!("there are no readings in this period"));
         }
         let report = stats::build_report(&readings, from, now, self.s.target_low, self.s.target_high, 154.0);
-        let notes = self.notes_between(from, now + Duration::minutes(1));
+        let notes = self.notes_between(from, span.to);
         let totals = stats::daily_totals(&notes, from, now);
         let date = |t: DateTime<Utc>| gllu_core::i18n::date(t.with_timezone(&Local).format("%d %b %Y"));
         let opts = gllu_core::report_pdf::PdfOptions {
@@ -1488,21 +1542,22 @@ impl Worker {
     }
 
     /// Writes the encrypted ZIP and opens a new email with it attached; errors stay in the dialog.
-    fn send_export(&mut self, all: bool, with_csv: bool, with_pdf: bool, to: String, password: &str, repeat: &str) {
+    fn send_export(&mut self, range: &ExportRange, with_csv: bool, with_pdf: bool, to: String, password: &str, repeat: &str) {
         self.ui(|w| w.global::<ExportBridge>().set_busy(true));
         let result = (|| -> anyhow::Result<mail::Draft> {
             gllu_core::export::check_password(password, repeat)?;
             let st = self.store.as_ref().ok_or_else(|| anyhow::anyhow!(tr!("the glucose log is not loaded")))?;
-            let (csv, readings, notes) = st.csv(self.export_range(all))?;
+            let span = self.export_span(range)?;
+            let (csv, readings, notes) = st.csv(span.csv_range())?;
             if readings == 0 && notes == 0 {
                 anyhow::bail!(tr!("there is no data in this period"));
             }
-            let (from, to_date) = self.export_dates(all);
+            let (from, to_date) = self.export_dates(&span);
             let stem = format!("glucose-{from}_{to_date}");
             let dir = self.export_folder();
             std::fs::create_dir_all(&dir)?;
             let path = dir.join(format!("{stem}.zip"));
-            let pdf = if with_pdf { Some(self.pdf(all)?) } else { None };
+            let pdf = if with_pdf { Some(self.pdf(&span)?) } else { None };
             let (csv_name, pdf_name) = (format!("{stem}.csv"), format!("{stem}-report.pdf"));
             let mut entries: Vec<(&str, &[u8])> = Vec::new();
             if with_csv || pdf.is_none() {
@@ -1689,7 +1744,7 @@ impl Worker {
 }
 
 /// Error text for the UI: anyhow messages are lower-case.
-fn capitalized(text: &str) -> String {
+pub fn capitalized(text: &str) -> String {
     let mut c = text.chars();
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }

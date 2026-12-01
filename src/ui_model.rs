@@ -88,6 +88,44 @@ pub fn parse_note_time(text: &str) -> Option<DateTime<Utc>> {
     local.and_local_timezone(Local).earliest().map(|t| t.with_timezone(&Utc))
 }
 
+/// The local date as the export dialog shows it.
+pub fn date_text(t: DateTime<Utc>) -> String {
+    t.with_timezone(&Local).format("%Y-%m-%d").to_string()
+}
+
+/// A date typed in the export dialog: `YYYY-MM-DD` or `DD.MM.YYYY`.
+pub fn parse_date(text: &str) -> Option<NaiveDate> {
+    let text = text.trim();
+    ["%Y-%m-%d", "%d.%m.%Y"].iter().find_map(|f| NaiveDate::parse_from_str(text, f).ok())
+}
+
+/// Local midnight at the start of `d`.
+fn local_midnight(d: NaiveDate) -> DateTime<Utc> {
+    let t = d.and_hms_opt(0, 0, 0).unwrap();
+    // a DST gap at midnight: the first valid time an hour later
+    t.and_local_timezone(Local)
+        .earliest()
+        .or_else(|| (t + Duration::hours(1)).and_local_timezone(Local).earliest())
+        .map(|t| t.with_timezone(&Utc))
+        .unwrap_or_else(|| t.and_utc())
+}
+
+/// The export dialog's custom period: from the start of the first to the end of the last day
+/// (local time), as `[from, to)`. The end is never later than `now`.
+pub fn custom_span(from: &str, to: &str, now: DateTime<Utc>) -> anyhow::Result<(DateTime<Utc>, DateTime<Utc>)> {
+    let first = parse_date(from).ok_or_else(|| anyhow::anyhow!(tr!("enter the first day as YYYY-MM-DD")))?;
+    let last = parse_date(to).ok_or_else(|| anyhow::anyhow!(tr!("enter the last day as YYYY-MM-DD")))?;
+    if first > last {
+        anyhow::bail!(tr!("the first day is after the last day"));
+    }
+    let start = local_midnight(first);
+    if start > now {
+        anyhow::bail!(tr!("the period starts in the future"));
+    }
+    let end = last.succ_opt().map(local_midnight).unwrap_or(now).min(now + Duration::minutes(1));
+    Ok((start, end))
+}
+
 /// Index of the entry whose x (sorted ascending) is nearest to `x`, if within `max_dx`.
 pub fn nearest_index(len: usize, x_at: impl Fn(usize) -> f32, x: f32, max_dx: f32) -> i32 {
     let (mut lo, mut hi) = (0, len);
@@ -781,5 +819,28 @@ mod tests {
         assert!(treatment_from_ui(1, "", "four").is_err());
         assert!(treatment_from_ui(3, " ", "").is_err());
         assert_eq!(treatment_from_ui(3, "Glucagon", "").unwrap().unwrap().label(), "Glucagon");
+    }
+
+    #[test]
+    fn custom_export_span_covers_whole_local_days() {
+        let d = |y, m, day| NaiveDate::from_ymd_opt(y, m, day).unwrap();
+        assert_eq!(parse_date(" 2026-11-03 "), Some(d(2026, 11, 3)));
+        assert_eq!(parse_date("03.11.2026"), Some(d(2026, 11, 3)));
+        assert_eq!(parse_date("2026-13-01"), None);
+
+        let now = local_midnight(d(2026, 12, 1)) + Duration::hours(15);
+        let (from, to) = custom_span("2026-11-01", "2026-11-30", now).unwrap();
+        assert_eq!(from, local_midnight(d(2026, 11, 1)));
+        assert_eq!(to, local_midnight(d(2026, 12, 1)));
+        assert_eq!(date_text(from), "2026-11-01");
+        assert_eq!(date_text(to - Duration::seconds(1)), "2026-11-30");
+        // a single day
+        let (from, to) = custom_span("2026-11-03", "03.11.2026", now).unwrap();
+        assert_eq!(to - from, Duration::days(1));
+        // ending today or later stops at now
+        assert_eq!(custom_span("2026-11-20", "2026-12-31", now).unwrap().1, now + Duration::minutes(1));
+        assert!(custom_span("2026-11-30", "2026-11-01", now).is_err());
+        assert!(custom_span("2027-01-01", "2027-01-02", now).is_err());
+        assert!(custom_span("yesterday", "2026-11-01", now).is_err());
     }
 }

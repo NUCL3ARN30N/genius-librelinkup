@@ -363,26 +363,28 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Cmd>, devlog: &devl
 
     let e = ui.global::<ExportBridge>();
     let t = tx.clone();
-    e.on_save_csv(move |range| {
-        let name = format!("glucose-{}.csv", chrono::Local::now().format("%Y-%m-%d"));
-        if let Some(p) = rfd::FileDialog::new().set_file_name(name).add_filter("CSV", &["csv"]).save_file() {
-            send!(t, Cmd::ExportCsv(p, range == 1))
+    let w = ui.as_weak();
+    e.on_save_csv(move |range, from, to| {
+        let Some((range, stem)) = export_choice(&w, range, &from, &to) else { return };
+        if let Some(p) = rfd::FileDialog::new().set_file_name(format!("glucose-{stem}.csv")).add_filter("CSV", &["csv"]).save_file() {
+            send!(t, Cmd::ExportCsv(p, range))
         }
     });
     let t = tx.clone();
-    e.on_save_pdf(move |range| {
-        let name = format!("glucose-report-{}.pdf", chrono::Local::now().format("%Y-%m-%d"));
-        if let Some(p) = rfd::FileDialog::new().set_file_name(name).add_filter("PDF", &["pdf"]).save_file() {
-            send!(t, Cmd::ExportPdf(p, range == 1))
+    let w = ui.as_weak();
+    e.on_save_pdf(move |range, from, to| {
+        let Some((range, stem)) = export_choice(&w, range, &from, &to) else { return };
+        if let Some(p) = rfd::FileDialog::new().set_file_name(format!("glucose-report-{stem}.pdf")).add_filter("PDF", &["pdf"]).save_file() {
+            send!(t, Cmd::ExportPdf(p, range))
         }
     });
     let t = tx.clone();
-    e.on_send(move |range, format, to, password, repeat| {
+    e.on_send(move |range, from, to, format, recipient, password, repeat| {
         send!(t, Cmd::SendExport {
-            all: range == 1,
+            range: worker::ExportRange::from_ui(range, &from, &to),
             csv: format != 1,
             pdf: format != 0,
-            to: to.trim().to_string(),
+            to: recipient.trim().to_string(),
             password: password.to_string(),
             repeat: repeat.to_string(),
         })
@@ -468,6 +470,28 @@ fn wire_callbacks(ui: &AppWindow, tx: &mpsc::UnboundedSender<Cmd>, devlog: &devl
     sy.on_sync_now(move || send!(t, Cmd::SyncNow));
     let t = tx.clone();
     sy.on_source_changed(move |on| send!(t, Cmd::SyncSource(on)));
+}
+
+/// The export dialog's period and the date part of the file name, or `None` (with the error
+/// shown in the dialog) when the custom days are not valid.
+fn export_choice(w: &slint::Weak<AppWindow>, range: i32, from: &str, to: &str) -> Option<(worker::ExportRange, String)> {
+    let range = worker::ExportRange::from_ui(range, from, to);
+    let stem = match &range {
+        worker::ExportRange::Custom(from, to) => match ui_model::custom_span(from, to, chrono::Utc::now()) {
+            Ok((start, end)) => format!("{}_{}", ui_model::date_text(start), ui_model::date_text(end - chrono::Duration::seconds(1))),
+            Err(e) => {
+                if let Some(w) = w.upgrade() {
+                    w.global::<ExportBridge>().set_error(worker::capitalized(&format!("{e:#}")).into());
+                }
+                return None;
+            }
+        },
+        _ => chrono::Local::now().format("%Y-%m-%d").to_string(),
+    };
+    if let Some(w) = w.upgrade() {
+        w.global::<ExportBridge>().set_error(Default::default());
+    }
+    Some((range, stem))
 }
 
 /// `--probe`: exercises discovery, login, connections and graph and prints a redacted summary.

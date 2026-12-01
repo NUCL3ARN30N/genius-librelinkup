@@ -252,6 +252,9 @@ msgstr "E-Mail erstellen"
 msgid "Current passphrase"
 msgstr "Aktuelle Passphrase"
 
+msgid "Custom period"
+msgstr "Eigener Zeitraum"
+
 msgid "Custom treatment"
 msgstr "Eigene Behandlung"
 
@@ -383,6 +386,9 @@ msgstr "Funktionen, Berichte, der Caching-Server und wo deine Daten gespeichert 
 
 msgid "Fill the current value card with the range colour"
 msgstr "Karte mit dem aktuellen Wert in der Bereichsfarbe füllen"
+
+msgid "First day"
+msgstr "Erster Tag"
 
 msgid "Fixed scale 0–{} {}. Markers under a day: blue insulin, orange carbs, grey other notes."
 msgstr "Feste Skala 0–{} {}. Markierungen unter einem Tag: blau Insulin, orange Kohlenhydrate, grau sonstige Notizen."
@@ -560,6 +566,9 @@ msgstr "Sprache"
 
 msgid "Last 24 hours"
 msgstr "Letzte 24 Stunden"
+
+msgid "Last day"
+msgstr "Letzter Tag"
 
 msgid "Last reading {} at {}."
 msgstr "Letzter Messwert {} um {}."
@@ -1302,6 +1311,12 @@ msgstr "gib einen Namen für die eigene Behandlung ein"
 msgid "enter the carbs in grams, e.g. 45"
 msgstr "gib die Kohlenhydrate in Gramm ein, z. B. 45"
 
+msgid "enter the first day as YYYY-MM-DD"
+msgstr "gib den ersten Tag als JJJJ-MM-TT ein"
+
+msgid "enter the last day as YYYY-MM-DD"
+msgstr "gib den letzten Tag als JJJJ-MM-TT ein"
+
 msgid "enter the time as YYYY-MM-DD HH:MM, or HH:MM for today"
 msgstr "gib die Zeit als JJJJ-MM-TT HH:MM ein, oder HH:MM für heute"
 
@@ -1359,6 +1374,9 @@ msgstr "gestartet {} (Tag {})"
 msgid "the current passphrase is wrong"
 msgstr "die aktuelle Passphrase ist falsch"
 
+msgid "the first day is after the last day"
+msgstr "der erste Tag liegt nach dem letzten Tag"
+
 msgid "the glucose log is not loaded"
 msgstr "das Glukose-Protokoll ist nicht geladen"
 
@@ -1376,6 +1394,9 @@ msgstr "das Passwort braucht mindestens {} Zeichen"
 
 msgid "the passwords do not match"
 msgstr "die Passwörter stimmen nicht überein"
+
+msgid "the period starts in the future"
+msgstr "der Zeitraum beginnt in der Zukunft"
 
 msgid "the server has no data yet – check LLU_EMAIL / LLU_PASSWORD on the server"
 msgstr "der Server hat noch keine Daten – prüfe LLU_EMAIL / LLU_PASSWORD auf dem Server"
