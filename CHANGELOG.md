@@ -3,6 +3,11 @@
 The app shows the entry of its own version under **About**. Release notes on GitHub are taken
 from here as well.
 
+## [1.5.0] – 2026-12-01
+
+### Added
+- Export a custom period: the export dialog on the Reports page has a third choice, **Custom period**, besides the report period and all data. Enter the first and the last day (`YYYY-MM-DD` or `DD.MM.YYYY`; prefilled with the report period); whole days in local time are exported. It applies to the PDF report, the CSV file and the encrypted ZIP for email, and the file names carry the chosen dates.
+
 ## [1.4.0] – 2026-11-30
 
 ### Added

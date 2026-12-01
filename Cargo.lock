@@ -1954,7 +1954,7 @@ dependencies = [
 
 [[package]]
 name = "genius-librelinkup"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -2054,7 +2054,7 @@ dependencies = [
 
 [[package]]
 name = "gllu-core"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2081,7 +2081,7 @@ dependencies = [
 
 [[package]]
 name = "gllu-opendeck"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "base64 0.22.1",
  "directories",
@@ -2095,7 +2095,7 @@ dependencies = [
 
 [[package]]
 name = "gllu-server"
-version = "1.4.0"
+version = "1.5.0"
 dependencies = [
  "anyhow",
  "axum",
